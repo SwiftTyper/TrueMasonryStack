@@ -9,123 +9,58 @@ import Foundation
 import SwiftUI
 
 struct Row {
+    static let tolerance: CGFloat = 0.01
+
     var items: [Item] = []
     var yOffset: CGFloat = 0
-    
-    var height: CGFloat {
-        items.max(by: {$0.frame.height < $1.frame.height })?.frame.height ?? 0
+
+    var width: CGFloat {
+        items.map(\.frame.maxX).max() ?? 0
     }
-    
+
+    var height: CGFloat {
+        items.map(\.frame.maxY).max() ?? 0
+    }
+
     func findAvailableSpace(
         for size: CGSize,
         horizontalSpacing: CGFloat,
         verticalSpacing: CGFloat,
         containerWidth: CGFloat
     ) -> CGRect? {
-        // If row is empty, start at the beginning
-        guard !items.isEmpty else { return .zero }
-        
-        // Try to add horizontally after the last item
-        let lastItem = items.max(by: { $0.frame.maxX < $1.frame.maxX })!
-        let newX = lastItem.frame.maxX + horizontalSpacing
-        
-        // If it fits horizontally after the last item, use that position
-        if newX + size.width <= containerWidth {
+        guard !items.isEmpty else { return CGRect(origin: .zero, size: size) }
+
+        let newX = width + horizontalSpacing
+        if newX + size.width <= containerWidth + Self.tolerance {
             return CGRect(origin: .init(x: newX, y: 0), size: size)
         }
-        
-        // If it doesn't fit horizontally, try to stack vertically
-        let sortedItems = items.sorted { $0.frame.minX < $1.frame.minX }
-        //combine with max values + remove duplicates
-        
-        for i in 0..<sortedItems.count {
-            let currentItem = sortedItems[i]
-            let candidateX = currentItem.frame.minX
-            let candidateX2 = currentItem.frame.maxX + horizontalSpacing
-            
-            let candidateY = currentItem.frame.maxY + verticalSpacing
-            if candidateY + size.height <= height {
-                if isHorizontalContainerConstraintSatisfied(
-                    size: size,
-                    containerWidth: containerWidth,
-                    horizontalSpacing: horizontalSpacing,
-                    xPosition: candidateX
-                ) {
-                    let proposedFrame = CGRect(
-                        x: candidateX,
-                        y: candidateY,
-                        width: size.width,
-                        height: size.height
-                    )
-                    
-                    if !hasOverlapWithOthers(items: items, proposedFrame: proposedFrame, horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing) {
-                        return proposedFrame
-                    }
-                }
-            } else if !isRedundentXPosition(for: candidateX2, sortedItems: sortedItems, i: i){
-                let candidateY = currentItem.frame.minY
-                guard candidateY + size.height <= height else { break }
-                
-                guard isHorizontalContainerConstraintSatisfied(
-                    size: size,
-                    containerWidth: containerWidth,
-                    horizontalSpacing: horizontalSpacing,
-                    xPosition: candidateX2
-                ) else {
-                    continue
-                }
-                
-                let proposedFrame = CGRect(
-                    x: candidateX2,
-                    y: candidateY,
-                    width: size.width,
-                    height: size.height
-                )
-                
-                if !hasOverlapWithOthers(items: items, proposedFrame: proposedFrame, horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing) {
+
+        let maxX = containerWidth - size.width + Self.tolerance
+        let maxY = height - size.height + Self.tolerance
+        let xPositions = ([0] + items.map { $0.frame.maxX + horizontalSpacing }).filter { $0 <= maxX }.sorted()
+        let yPositions = ([0] + items.map { $0.frame.maxY + verticalSpacing }).filter { $0 <= maxY }.sorted()
+
+        for y in yPositions {
+            for x in xPositions {
+                let proposedFrame = CGRect(origin: .init(x: x, y: y), size: size)
+                if !overlapsItems(proposedFrame, horizontalSpacing: horizontalSpacing, verticalSpacing: verticalSpacing) {
                     return proposedFrame
                 }
             }
         }
         return nil
     }
-    
-    private func isHorizontalContainerConstraintSatisfied(
-        size: CGSize,
-        containerWidth: CGFloat,
-        horizontalSpacing: CGFloat,
-        xPosition: CGFloat
-    ) -> Bool {
-        let neededWidth = xPosition + size.width
-        return neededWidth <= containerWidth
-    }
-    
-    private func hasOverlapWithOthers(
-        items: [Item],
-        proposedFrame: CGRect,
+
+    private func overlapsItems(
+        _ frame: CGRect,
         horizontalSpacing: CGFloat,
         verticalSpacing: CGFloat
     ) -> Bool {
-        let hasOverlap = items.contains { item in
-            let spacingExpanded = item.frame.insetBy(dx: -horizontalSpacing/2, dy: -verticalSpacing/2)
-            return spacingExpanded.intersects(proposedFrame)
+        items.contains { item in
+            frame.minX < item.frame.maxX + horizontalSpacing - Self.tolerance
+                && item.frame.minX < frame.maxX + horizontalSpacing - Self.tolerance
+                && frame.minY < item.frame.maxY + verticalSpacing - Self.tolerance
+                && item.frame.minY < frame.maxY + verticalSpacing - Self.tolerance
         }
-        return hasOverlap
-    }
-    
-    private func isRedundentXPosition(
-        for maxXBasedCandidate: CGFloat,
-        sortedItems: [Item],
-        i: Int
-    ) -> Bool {
-        for j in i+1..<sortedItems.count {
-            let currentMinX = sortedItems[j].frame.minX
-            if currentMinX == maxXBasedCandidate {
-                return true
-            } else if currentMinX > maxXBasedCandidate {
-                return false
-            }
-        }
-        return false
     }
 }

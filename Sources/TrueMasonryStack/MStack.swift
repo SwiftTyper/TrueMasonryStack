@@ -23,35 +23,36 @@ public struct MStack: Layout {
     }
     
     public func sizeThatFits(proposal: ProposedViewSize, subviews: some Subviews, cache: inout Cache) -> CGSize {
-        calculateLayout(in: proposal, subviews: subviews, cache: &cache)
-        
-        let maxWidth = proposal.width ?? 0
-        var height: CGFloat = .zero
-        
-        if let lastRow = cache.rows.last {
-            height = lastRow.yOffset + lastRow.height
-        }
-        
-        return CGSize(width: maxWidth, height: height)
+        let containerWidth = proposal.width ?? .infinity
+        calculateLayout(in: containerWidth, proposal: proposal, subviews: subviews, cache: &cache)
+
+        let contentWidth = cache.rows.map(\.width).max() ?? 0
+        let height = cache.rows.last.map { $0.yOffset + $0.height } ?? 0
+
+        return CGSize(width: containerWidth.isFinite ? containerWidth : contentWidth, height: height)
     }
-    
+
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: some Subviews, cache: inout Cache) {
-        calculateLayout(in: proposal, subviews: subviews, cache: &cache)
-        
+        calculateLayout(in: bounds.width, proposal: proposal, subviews: subviews, cache: &cache)
+
         for row in cache.rows {
             for item in row.items {
                 let adjustedFrame = item.frame.offsetBy(dx: bounds.minX, dy: bounds.minY + row.yOffset)
                 subviews[item.index].place(
                     at: adjustedFrame.origin,
                     anchor: .topLeading,
-                    proposal: proposal
+                    proposal: ProposedViewSize(item.frame.size)
                 )
             }
         }
     }
     
-    func calculateLayout(in proposal: ProposedViewSize, subviews: some Subviews, cache: inout Cache) {
-        guard let containerWidth = proposal.width, !subviews.isEmpty else { return }
+    func calculateLayout(
+        in containerWidth: CGFloat,
+        proposal: ProposedViewSize,
+        subviews: some Subviews,
+        cache: inout Cache
+    ) {
         cache = Cache()
         let sizes = subviews.map { $0.sizeThatFits(proposal) }
         
@@ -73,15 +74,8 @@ public struct MStack: Layout {
             }
             
             if !itemPlaced {
-                let newY = cache.rows.last?.height ?? 0 + verticalSpacing
                 let itemFrame = CGRect(origin: .zero, size: size)
-                
-                let newRow = Row(
-                    items: [.init(index: index, frame: itemFrame)],
-                    yOffset: newY
-                )
-                
-                cache.rows.append(newRow)
+                cache.rows.append(Row(items: [.init(index: index, frame: itemFrame)]))
             }
         }
         
