@@ -1,5 +1,5 @@
 //
-//  File.swift
+//  Item.swift
 //  TrueMasonryStack
 //
 //  Created by Wit Owczarek on 29/11/2024.
@@ -8,6 +8,6 @@
 import Foundation
 
 struct Item {
-    let index: Int
-    let frame: CGRect
+  let index: Int
+  let frame: CGRect
 }
