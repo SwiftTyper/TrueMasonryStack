@@ -18,11 +18,24 @@ public struct MStack: Layout {
   let horizontalSpacing: CGFloat
   let verticalSpacing: CGFloat
 
-  public func makeCache(subviews _: some Subviews) -> Cache {
+  public func makeCache(subviews _: LayoutSubviews) -> Cache {
     Cache()
   }
 
-  public func sizeThatFits(proposal: ProposedViewSize, subviews: some Subviews, cache: inout Cache) -> CGSize {
+  public func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout Cache) -> CGSize {
+    computeSize(proposal: proposal, subviews: subviews, cache: &cache)
+  }
+
+  public func placeSubviews(
+    in bounds: CGRect,
+    proposal: ProposedViewSize,
+    subviews: LayoutSubviews,
+    cache: inout Cache
+  ) {
+    place(subviews, in: bounds, proposal: proposal, cache: &cache)
+  }
+
+  func computeSize(proposal: ProposedViewSize, subviews: some Subviews, cache: inout Cache) -> CGSize {
     let containerWidth = proposal.width ?? .infinity
     calculateLayout(in: containerWidth, proposal: proposal, subviews: subviews, cache: &cache)
 
@@ -32,7 +45,7 @@ public struct MStack: Layout {
     return CGSize(width: containerWidth.isFinite ? containerWidth : contentWidth, height: height)
   }
 
-  public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: some Subviews, cache: inout Cache) {
+  func place(_ subviews: some Subviews, in bounds: CGRect, proposal: ProposedViewSize, cache: inout Cache) {
     calculateLayout(in: bounds.width, proposal: proposal, subviews: subviews, cache: &cache)
 
     for row in cache.rows {
